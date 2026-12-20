@@ -1,0 +1,184 @@
+# Migrating from `twitterapi.io` (`HTTP 410 Gone` / `service_discontinued`)
+
+Effective **December 19, 2026**, `https://api.twitterapi.io` permanently discontinued its API service. Every endpoint now returns **`HTTP 410 Gone`** with error code **`service_discontinued`**. Retrying requests or rotating legacy keys returns the same `410`.
+
+For **public read-only X (Twitter) data**, **[XFeedAPI](https://xfeedapi.com)** (`https://api.xfeedapi.com`) provides a 1-line `base_url` drop-in across **37 compatible `/twitter/*` routes** (31 primary routes + 6 aliases covering 24 public read-only actions), plus a **Hosted Streamable HTTP MCP** server at `https://mcp.xfeedapi.com/mcp`.
+
+> **Disclosure:** Published by the maintainers of [XFeedAPI](https://xfeedapi.com). Official X API v2 is listed below for write, DM, and authenticated account workloads outside XFeedAPI's read-only scope.
+
+---
+
+## 60-Second Swap Summary
+
+| Setting | Retired Service | XFeedAPI Replacement |
+| --- | --- | --- |
+| REST Base URL | `https://api.twitterapi.io` | `https://api.xfeedapi.com` |
+| Auth Header | `X-API-Key: <legacy_key>` | `X-API-Key: xf_...` (also accepts `Authorization: Bearer xf_...`) |
+| Hosted MCP | `https://mcp.twitterapi.io/mcp` | `https://mcp.xfeedapi.com/mcp` |
+| Keyless Agent Option | — | Omit key for HTTP `402` + Base Mainnet USDC (`eip155:8453`) |
+
+---
+
+## Runnable Drop-In Examples
+
+### 1. cURL
+
+```bash
+# Retired (returns HTTP 410 Gone / service_discontinued)
+curl -i "https://api.twitterapi.io/twitter/user/info?userName=openai" \
+  -H "X-API-Key: $TWITTERAPI_IO_KEY"
+
+# XFeedAPI (HTTP 200 JSON)
+curl -sS "https://api.xfeedapi.com/twitter/user/info?userName=openai" \
+  -H "X-API-Key: $XFEEDAPI_API_KEY" | jq '{status, user: .data.userName, followers: .data.followers}'
+```
+
+### 2. Python (`requests`)
+
+```python
+import os
+import requests
+
+BASE_URL = os.getenv("TWITTER_API_BASE_URL", "https://api.xfeedapi.com")
+API_KEY = os.environ["XFEEDAPI_API_KEY"]
+
+def get_recent_tweets(username: str, cursor: str | None = None) -> dict:
+    params = {"userName": username, "includeReplies": "false"}
+    if cursor:
+        params["cursor"] = cursor
+    resp = requests.get(
+        f"{BASE_URL}/twitter/user/last_tweets",
+        params=params,
+        headers={"X-API-Key": API_KEY},
+        timeout=30,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+page = get_recent_tweets("openai")
+print("tweets:", len(page["data"]["tweets"]), "next_cursor:", page.get("next_cursor"))
+```
+
+### 3. TypeScript / JavaScript (native `fetch`)
+
+```ts
+const BASE_URL = process.env.TWITTER_API_BASE_URL ?? "https://api.xfeedapi.com";
+const API_KEY = process.env.XFEEDAPI_API_KEY;
+if (!API_KEY) throw new Error("Set XFEEDAPI_API_KEY");
+
+const url = new URL("/twitter/tweet/advanced_search", BASE_URL);
+url.searchParams.set("query", 'from:openai OR "gpt-5" lang:en');
+url.searchParams.set("queryType", "Latest");
+
+const res = await fetch(url, {
+  headers: { "X-API-Key": API_KEY, Accept: "application/json" },
+});
+if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+
+const body = await res.json();
+console.log({
+  count: body.tweets?.length ?? 0,
+  cache: res.headers.get("X-Cache"),
+  creditsUsed: res.headers.get("X-Credits-Used"),
+  nextCursor: body.next_cursor,
+});
+```
+
+---
+
+## Hosted MCP Setup (8 Read-Only Tools)
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http xfeedapi https://mcp.xfeedapi.com/mcp \
+  --header "X-API-Key: $XFEEDAPI_API_KEY"
+```
+
+**Cursor / Claude Desktop / Windsurf JSON:**
+
+```json
+{
+  "mcpServers": {
+    "xfeedapi": {
+      "url": "https://mcp.xfeedapi.com/mcp",
+      "headers": {
+        "X-API-Key": "xf_live_your_key_here"
+      }
+    }
+  }
+}
+```
+
+**Stdio proxy & CLI fallback:** `npx -y xfeedapi-mcp` · **Agent Skills:** `npx skills add xfeedapi/xfeedapi-mcp` · **n8n node:** `n8n-nodes-xfeedapi` · **Dify plugin:** `xfeedapi/xfeedapi`.
+
+---
+
+## Complete 37-Route Public Read-Only Compatibility Matrix
+
+All 37 `/twitter/*` routes are `GET`, mirrored at `/v1/*`, and map to 24 public read-only X actions (`$1.00 = 100,000` non-expiring credits; `50%` discount on `X-Cache: HIT`; `0 cr` on `4xx/5xx/429`).
+
+| # | Compatible `/twitter/*` Path | Category | Pricing Tier | Rate / Minimum | Effective `/1K` | Cache TTL | Cursor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `/twitter/user/info` | Users | `profile_single` | `10 cr/call` | `$0.100/1K` | `600s` | No |
+| 2 | `/twitter/user/info_by_id` | Users | `profile_single` | `10 cr/call` | `$0.100/1K` | `600s` | No |
+| 3 | `/twitter/user/batch_info_by_ids` | Users | `profile_batch` | `1 cr/user` (min `10`) | `$0.010/1K` | `600s` | No |
+| 4 | `/twitter/user_about` | Users | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `900s` | No |
+| 5 | `/twitter/user/user_about` *(alias → `user_about`)* | Users | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `900s` | No |
+| 6 | `/twitter/user/last_tweets` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 7 | `/twitter/user/tweet_timeline` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 8 | `/twitter/user/tweets` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 9 | `/twitter/user/tweets_and_replies` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 10 | `/twitter/user/media` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 11 | `/twitter/user/highlights` | Users | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `30s` | Yes |
+| 12 | `/twitter/user/followers` | Users | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 13 | `/twitter/user/followings` | Users | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 14 | `/twitter/user/following` *(alias → `user/followings`)* | Users | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 15 | `/twitter/user/verifiedFollowers` | Users | `verified_followers` | `2 cr/user` (min `15`) | `$0.020/1K` | `300s` | Yes |
+| 16 | `/twitter/user/verified_followers` *(alias → `user/verifiedFollowers`)* | Users | `verified_followers` | `2 cr/user` (min `15`) | `$0.020/1K` | `300s` | Yes |
+| 17 | `/twitter/user/mentions` | Search | `search` | `20 cr/result` (min `40`) | `$0.200/1K` | `30s` | Yes* |
+| 18 | `/twitter/user/search` | Search | `search` | `20 cr/result` (min `40`) | `$0.200/1K` | `30s` | Yes* |
+| 19 | `/twitter/tweets` | Tweets | `tweet_batch` | `6 cr/tweet` (min `10`) | `$0.060/1K` | `30s` | No |
+| 20 | `/twitter/tweet/detail` | Tweets | `tweet_batch` | `10 cr/single` (min `10`) | `$0.100/1K` | `30s` | No |
+| 21 | `/twitter/tweet/advanced_search` | Search | `search` | `20 cr/result` (min `40`) | `$0.200/1K` | `30s` | Yes* |
+| 22 | `/twitter/tweet/replies` | Tweets | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 23 | `/twitter/tweet/replies/v2` *(alias → `tweet/replies`)* | Tweets | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 24 | `/twitter/tweet/thread_context` | Tweets | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 25 | `/twitter/tweet/quotes` | Search | `search` | `20 cr/result` (min `40`) | `$0.200/1K` | `30s` | Yes* |
+| 26 | `/twitter/tweet/retweeters` | Tweets | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 27 | `/twitter/list/info` | Lists | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `600s` | No |
+| 28 | `/twitter/list/tweets` | Lists | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 29 | `/twitter/list/tweets_timeline` *(alias → `list/tweets`)* | Lists | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 30 | `/twitter/list/members` | Lists | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 31 | `/twitter/list/followers` | Lists | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 32 | `/twitter/community/info` | Communities | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `600s` | No |
+| 33 | `/twitter/community/tweets` | Communities | `tweet_feed` | `8 cr/tweet` (min `10`) | `$0.080/1K` | `20s` | Yes |
+| 34 | `/twitter/community/members` | Communities | `relationship` | `1 cr/user` (min `15`) | `$0.010/1K` | `300s` | Yes |
+| 35 | `/twitter/trends` | Trends | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `300s` | No |
+| 36 | `/twitter/spaces/detail` | Spaces | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `300s` | No |
+| 37 | `/twitter/spaces/info` *(alias → `spaces/detail`)* | Spaces | `extended_metadata` | `15 cr/call` | `$0.150/1K` | `300s` | No |
+
+*\*Search tier (`user/mentions`, `user/search`, `tweet/advanced_search`, `tweet/quotes`): Free Trial includes 20 first-page calls/day at `3 RPM / 1 conc`. Paid packs unlock deep cursor pagination at `5–10 RPM / 1–2 conc` for uncached requests (cached hits use the general account bucket).*
+
+---
+
+## Out-of-Scope Routes & Recommended Replacement
+
+| Surface | Example Retired Paths | Supported on XFeedAPI? | Recommended Destination |
+| --- | --- | --- | --- |
+| Post creation, replies, likes, retweets, follows, pins, mutes | `POST /twitter/create_tweet_v2`, `like_tweet_v2`, `follow_user_v2` | No | **Official X API v2** (`POST /2/tweets`, OAuth 2.0 / OAuth 1.0a) |
+| Direct Messages (DMs) & private bookmarks | `send_dm_v2`, `bookmarks_v2` | No | **Official X API v2** |
+| Account login / BYO cookie sessions | `user_login_v2`, `login_by_2fa`, list member mutations with `auth_session` | No | **Official X API v2** |
+| Real-time Webhook filter rules & WebSocket streams | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | No | Poll `/twitter/user/last_tweets` or use **Official X API v2** Filtered Stream |
+| Account balance / profile check endpoint | `GET /oapi/my/info` | No | Read `X-Credits-Remaining` response header or verify with `GET /twitter/user/info` |
+| Long-form article & niche read routes | `/twitter/article`, `/twitter/user/followers_ids`, `/twitter/user/check_follow_relationship`, `/twitter/community/moderators`, `/twitter/community/get_tweets_from_all_community` | No | **Official X API v2** or specialized article extractor |
+
+---
+
+## Pricing & Payment Rails
+
+- **Free Trial:** `5,000 credits` / `14 days`, `$0`, no credit card required (`0.5 QPS / 2 conc`).
+- **PAYG Credit Packs (non-expiring):** Starter `$10` (`1M cr`, `5 QPS / 8 conc`) · Builder `$25` (`2.575M cr`, `+3%`, `8 QPS / 12 conc`) · Growth `$50` (`5.3M cr`, `+6%`, `12 QPS / 18 conc`) · Scale `$100` (`11M cr`, `+10%`, `15 QPS / 24 conc`) · Volume `$500` (`59M cr`, `+18%`, `25 QPS / 36 conc`).
+- **Bonuses:** First paid top-up adds `+20%` (capped at `+500,000 cr`). NOWPayments crypto adds `+2%`.
+- **Payment Rails:** **Whop** (Credit/Debit Card & Apple Pay), **direct Alipay (CNY)**, **NOWPayments Crypto (`+2%`)**, and accountless **`x402` Base Mainnet USDC** (`eip155:8453`, `$0.0020/req` standard, `$0.0040/req` search, `$0` on errors or empty results).
+- **Links:** [Migration Guide](https://xfeedapi.com/docs/twitterapi-io-migration) · [Pricing](https://xfeedapi.com/pricing) · [OpenAPI 3.1](https://xfeedapi.com/openapi.json) · [Hosted MCP Docs](https://xfeedapi.com/docs/hosted-mcp) · [x402 Docs](https://xfeedapi.com/docs/x402)
