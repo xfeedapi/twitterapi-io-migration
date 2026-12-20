@@ -6,6 +6,8 @@ For **public read-only X (Twitter) data**, **[XFeedAPI](https://xfeedapi.com)** 
 
 > **Disclosure:** Published by the maintainers of [XFeedAPI](https://xfeedapi.com). Official X API v2 is listed below for write, DM, and authenticated account workloads outside XFeedAPI's read-only scope.
 
+- **3-Minute Video Walkthrough (YouTube):** [Fix twitterapi.io HTTP 410: 1-Line Migration Guide + Hosted MCP Demo](https://www.youtube.com/watch?v=qMXXO72cj-8) (`0:00` 410 repro · `0:31` 1-line swap · `1:13` 37 routes & checker · `2:07` Claude Code Hosted MCP · `2:51` pricing & trial)
+
 ---
 
 ## 60-Second Swap Summary
