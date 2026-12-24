@@ -167,7 +167,7 @@ All 37 `/twitter/*` routes are `GET`, mirrored at `/v1/*`, and map to 24 public 
 | 36 | `/twitter/spaces/detail` | Spaces | `extended_metadata` | `60 cr/call` | `$0.600/1K` | `300s` | No |
 | 37 | `/twitter/spaces/info` *(alias → `spaces/detail`)* | Spaces | `extended_metadata` | `60 cr/call` | `$0.600/1K` | `300s` | No |
 
-*\*Search tier (`user/mentions`, `user/search`, `tweet/advanced_search`, `tweet/quotes`): Free Trial includes 5 first-page calls/day at `1 RPM / 1 conc`. Paid packs unlock deep cursor pagination at `2–10 RPM / 1–2 conc` for uncached requests (cached hits use the general account bucket).*
+*\*Search tier (`user/mentions`, `user/search`, `tweet/advanced_search`, `tweet/quotes`): Free Trial includes 5 first-page calls/day (including cached hits) at `1 RPM / 1 conc / burst 1`. Paid packs unlock deep cursor pagination at `6–45 RPM / 1–2 conc` (`burst 1` on Starter/Builder, `burst 2` on Growth/Scale/Volume) for uncached requests; L1 and L2 cached hits bypass the search bucket and use the general account limit.*
 
 ---
 
@@ -179,15 +179,15 @@ All 37 `/twitter/*` routes are `GET`, mirrored at `/v1/*`, and map to 24 public 
 | Direct Messages (DMs) & private bookmarks | `send_dm_v2`, `bookmarks_v2` | No | **Official X API v2** |
 | Account login / BYO cookie sessions | `user_login_v2`, `login_by_2fa`, list member mutations with `auth_session` | No | **Official X API v2** |
 | Real-time Webhook filter rules & WebSocket streams | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | No | Poll `/twitter/user/last_tweets` or use **Official X API v2** Filtered Stream |
-| Account balance / profile check endpoint | `GET /oapi/my/info` | No | Read `X-Credits-Remaining` response header or verify with `GET /twitter/user/info` |
+| Account balance / profile check endpoint | `GET /oapi/my/info` | Use `/v1/account` | Call free `GET /v1/account` (credits, QPS/search RPM limits, tier) or inspect `X-Credits-Remaining` |
 | Long-form article & niche read routes | `/twitter/article`, `/twitter/user/followers_ids`, `/twitter/user/check_follow_relationship`, `/twitter/community/moderators`, `/twitter/community/get_tweets_from_all_community` | No | **Official X API v2** or specialized article extractor |
 
 ---
 
 ## Pricing & Payment Rails
 
-- **Free Trial:** `5,000 credits` / `14 days`, `$0`, no credit card required (`0.2 QPS / 1 conc`, `5` search calls/day).
-- **PAYG Credit Packs (non-expiring):** Starter `$10` (`1M cr`, `4 QPS / 6 conc`, search `2 RPM/1`) · Builder `$25` (`2.55M cr`, `+2%`, `6 QPS / 8 conc`, search `3 RPM/1`) · Growth `$50` (`5.25M cr`, `+5%`, `10 QPS / 12 conc`, search `5 RPM/1`) · Scale `$100` (`10.8M cr`, `+8%`, `15 QPS / 16 conc`, search `8 RPM/1`) · Volume `$500` (`56M cr`, `+12%`, `20 QPS / 24 conc`, search `10 RPM/2`).
+- **Free Trial:** `5,000 credits` / `14 days`, `$0`, no credit card required (`0.2 QPS / 1 conc`, `5` search calls/day including cached hits).
+- **PAYG Credit Packs (non-expiring):** Starter `$10` (`1M cr`, `4 QPS / 6 conc`, search `6 RPM / 1 conc / burst 1`) · Builder `$25` (`2.55M cr`, `+2%`, `6 QPS / 8 conc`, search `12 RPM / 1 conc / burst 1`) · Growth `$50` (`5.25M cr`, `+5%`, `10 QPS / 12 conc`, search `18 RPM / 2 conc / burst 2`) · Scale `$100` (`10.8M cr`, `+8%`, `15 QPS / 16 conc`, search `30 RPM / 2 conc / burst 2`) · Volume `$250` (`30M cr`, `+20%`, `20 QPS / 20 conc`, search `45 RPM / 2 conc / burst 2`).
 - **Bonuses:** First paid top-up on `$25+` packs adds `+10%` (capped at `+250,000 cr`). NOWPayments crypto adds `+5%`.
-- **Payment Rails:** **Whop** (Credit/Debit Card & Apple Pay), **direct Alipay (CNY)**, **NOWPayments Crypto (`+5%`)**, and accountless **`x402` Base Mainnet USDC** (`eip155:8453`, `$0.0020/req` standard, `$0.0040/req` search, `$0` on errors or empty results).
+- **Payment Rails:** **Whop** (Credit/Debit Card & Apple Pay), **direct Alipay (CNY)**, **NOWPayments Crypto (`+5%`)**, and accountless **`x402` Base Mainnet USDC** (`eip155:8453`, `$0.0020/req` lookup, `$0.0060/req` feed & batch, `$0.0080/req` search, `$0` on errors or empty results; global search pool paced at Scale `30 RPM / 2 conc / burst 1`).
 - **Links:** [Migration Guide](https://xfeedapi.com/docs/twitterapi-io-migration) · [Agent Playbook (`/migrate.md`)](https://xfeedapi.com/migrate.md) · [Compare Alternatives (`/vs`)](https://xfeedapi.com/vs) · [kaitoeasyapi Apify Alternative](https://xfeedapi.com/docs/kaitoeasyapi-apify-alternative) · [n8n, Dify & MCP Guide](https://xfeedapi.com/docs/n8n-dify-twitter-api-migration) · [Pricing](https://xfeedapi.com/pricing) · [OpenAPI 3.1](https://xfeedapi.com/openapi.json)
