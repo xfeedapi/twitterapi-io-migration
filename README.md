@@ -4,7 +4,7 @@ Effective **December 19, 2026**, `https://api.twitterapi.io` permanently discont
 
 For **public read-only X (Twitter) data**, **[XFeedAPI](https://xfeedapi.com)** (`https://api.xfeedapi.com`) provides a 1-line `base_url` drop-in across **37 compatible `/twitter/*` routes** (31 primary routes + 6 aliases covering 24 public read-only actions), plus a **Hosted Streamable HTTP MCP** server at `https://mcp.xfeedapi.com/mcp`.
 
-> **Disclosure:** Published by the maintainers of [XFeedAPI](https://xfeedapi.com). Official X API v2 is listed below for write, DM, and authenticated account workloads outside XFeedAPI's read-only scope.
+> **Disclosure:** Published by the maintainers of [XFeedAPI](https://xfeedapi.com). Live V1 covers 37 compatible public read-only `/twitter/*` routes across 24 actions and Hosted MCP, with managed real-time Author & Keyword Webhooks and SSE/WebSocket streams launching in V2.
 
 - **3-Minute Video Walkthrough (YouTube):** [Fix twitterapi.io HTTP 410: 1-Line Migration Guide + Hosted MCP Demo](https://www.youtube.com/watch?v=qMXXO72cj-8) (`0:00` 410 repro · `0:31` 1-line swap · `1:13` 37 routes & checker · `2:07` Claude Code Hosted MCP · `2:51` pricing & trial)
 - **Canonical Links:** [Migration Guide](https://xfeedapi.com/docs/twitterapi-io-migration) · [Agent Playbook (`/migrate.md`)](https://xfeedapi.com/migrate.md) · [Compare Alternatives (`/vs`)](https://xfeedapi.com/vs) · [kaitoeasyapi Apify Alternative](https://xfeedapi.com/docs/kaitoeasyapi-apify-alternative) · [n8n, Dify & MCP Guide](https://xfeedapi.com/docs/n8n-dify-twitter-api-migration)
@@ -171,16 +171,16 @@ All 37 `/twitter/*` routes are `GET`, mirrored at `/v1/*`, and map to 24 public 
 
 ---
 
-## Out-of-Scope Routes & Recommended Replacement
+## Additional Legacy Routes & Current Release Status
 
-| Surface | Example Retired Paths | Supported on XFeedAPI? | Recommended Destination |
+| Surface | Example Retired Paths | Current Release Status | Current Option |
 | --- | --- | --- | --- |
-| Post creation, replies, likes, retweets, follows, pins, mutes | `POST /twitter/create_tweet_v2`, `like_tweet_v2`, `follow_user_v2` | No | **Official X API v2** (`POST /2/tweets`, OAuth 2.0 / OAuth 1.0a) |
-| Direct Messages (DMs) & private bookmarks | `send_dm_v2`, `bookmarks_v2` | No | **Official X API v2** |
-| Account login / BYO cookie sessions | `user_login_v2`, `login_by_2fa`, list member mutations with `auth_session` | No | **Official X API v2** |
-| Real-time Webhook filter rules & WebSocket streams | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | No | Poll `/twitter/user/last_tweets` or use **Official X API v2** Filtered Stream |
+| Post creation, replies, likes, retweets, follows, pins, mutes | `POST /twitter/create_tweet_v2`, `like_tweet_v2`, `follow_user_v2` | Not in current release | Planned separately; **Official X API v2** (`POST /2/tweets`, OAuth) |
+| Direct Messages (DMs) & private bookmarks | `send_dm_v2`, `bookmarks_v2` | Not in current release | Planned separately; **Official X API v2** |
+| Account login / BYO cookie sessions | `user_login_v2`, `login_by_2fa`, list member mutations with `auth_session` | Not in current release | Planned separately; **Official X API v2** |
+| Real-time Webhook filter rules & WebSocket streams | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | **Launching in V2 (cached polling live)** | Use 50%-off cached REST polling on `/twitter/user/last_tweets` or OR-grouped `advanced_search` today while native V2 Webhooks/SSE launch |
 | Account balance / profile check endpoint | `GET /oapi/my/info` | Use `/v1/account` | Call free `GET /v1/account` (credits, QPS/search RPM limits, tier) or inspect `X-Credits-Remaining` |
-| Long-form article & niche read routes | `/twitter/article`, `/twitter/user/followers_ids`, `/twitter/user/check_follow_relationship`, `/twitter/community/moderators`, `/twitter/community/get_tweets_from_all_community` | No | **Official X API v2** or specialized article extractor |
+| Long-form article & niche read routes | `/twitter/article`, `/twitter/user/followers_ids`, `/twitter/user/check_follow_relationship`, `/twitter/community/moderators`, `/twitter/community/get_tweets_from_all_community` | Not in current release | Specialized article extractor or **Official X API v2** |
 
 ---
 
