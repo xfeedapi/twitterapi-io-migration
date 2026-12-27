@@ -55,7 +55,7 @@ El recuento incluye todos los adjuntos, también los vídeos. Dos listas de la m
 
 ## Comprobación con una respuesta real
 
-[TwitterAPI.io anunció el cierre del servicio](https://twitterapi.io/) el 19 de diciembre de 2026. Para probar la lectura en XFeedAPI, [crea una clave nueva](https://xfeedapi.com/sign-up) y consulta el [ejemplo de cronología](https://xfeedapi.com/docs/user-timeline). Guarda la clave en la configuración privada de tu cliente y usa la cabecera `X-API-Key`.
+`twitterapi.io` anunció el cierre del servicio el 19 de diciembre de 2026 ([aviso y detalles de reembolso](https://xfeedapi.com/docs/twitterapi-io-shutdown)). Para probar la lectura en XFeedAPI, [crea una clave nueva](https://xfeedapi.com/sign-up) y consulta el [ejemplo de cronología](https://xfeedapi.com/docs/user-timeline). Guarda la clave en la configuración privada de tu cliente y usa la cabecera `X-API-Key`.
 
 ```http
 GET /twitter/user/last_tweets?userName=CUENTA_PUBLICA HTTP/1.1

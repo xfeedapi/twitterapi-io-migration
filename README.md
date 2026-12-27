@@ -4,7 +4,7 @@ Effective **December 19, 2026**, `https://api.twitterapi.io` permanently discont
 
 For a public X read request, [check your route](https://xfeedapi.com/docs/twitterapi-io-migration), [get a new XFeedAPI key](https://xfeedapi.com/sign-up?redirect=%2Fdashboard) and change the host to `https://api.xfeedapi.com`. Keep the path and query parameters for the 37 supported `GET /twitter/*` routes. Start with a fresh first page and use the cursor returned by XFeedAPI.
 
-[Español: verifica las fotos de un aviso público](es/verificar-fotos.md) · [中文迁移指南](https://xfeedapi.com/zh/docs/twitterapi-io-migration) · [Hosted MCP setup](https://xfeedapi.com/docs/hosted-mcp) · [Webhook and stream migration](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks)
+[Español: verifica las fotos de un aviso público](es/verificar-fotos.md) · [中文迁移指南](https://xfeedapi.com/zh/docs/twitterapi-io-migration) · [Hosted MCP setup](https://xfeedapi.com/docs/hosted-mcp) · [Webhook and stream migration](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks) · [SSE & WebSocket streaming](https://xfeedapi.com/docs/x-streaming-api-sse-websocket) · [Profile & follow alerts](https://xfeedapi.com/docs/x-profile-follow-monitoring)
 
 > **Disclosure:** This guide is maintained by [XFeedAPI](https://xfeedapi.com). The route table covers 31 primary paths and 6 aliases across 24 public read actions.
 
@@ -26,6 +26,7 @@ For a public X read request, [check your route](https://xfeedapi.com/docs/twitte
 | REST Base URL | `https://api.twitterapi.io` | `https://api.xfeedapi.com` |
 | Auth Header | `X-API-Key: <legacy_key>` | `X-API-Key: xf_...` (also accepts `Authorization: Bearer xf_...`) |
 | Hosted MCP | `https://mcp.twitterapi.io/mcp` | `https://mcp.xfeedapi.com/mcp` |
+| Live Streams (SSE / WS) | `wss://ws.twitterapi.io/...` | `https://stream.xfeedapi.com/v2/stream` (SSE) & `wss://stream.xfeedapi.com/v2/ws` (WS, `$0` delivery) |
 | Keyless Agent Option | — | Omit key for HTTP `402` + Base Mainnet USDC (`eip155:8453`) |
 
 ---
@@ -190,10 +191,36 @@ All 37 `/twitter/*` routes are `GET`, mirrored at `/v1/*`, and map to 24 public 
 | Post creation, replies, likes, retweets, follows, pins, mutes | `POST /twitter/create_tweet_v2`, `like_tweet_v2`, `follow_user_v2` | Not in current release | Planned separately; **Official X API v2** (`POST /2/tweets`, OAuth) |
 | Direct Messages (DMs) & private bookmarks | `send_dm_v2`, `bookmarks_v2` | Not in current release | Planned separately; **Official X API v2** |
 | Account login / BYO cookie sessions | `user_login_v2`, `login_by_2fa`, list member mutations with `auth_session` | Not in current release | Planned separately; **Official X API v2** |
-| Webhook filters and user monitoring | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | Seven compatibility routes are available | [Map existing filters](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks) and verify the destination before enabling delivery. |
-| Live events | SSE and WebSocket | Available through V2 monitors | [Choose delivery and check monitor costs](https://xfeedapi.com/docs/x-realtime-monitoring-webhooks) before switching traffic. |
+| Webhook filters and user monitoring | `/oapi/tweet_filter/*`, `/oapi/x_user_stream/*` | `/oapi/x_user_stream/*` author monitoring is live; new `/oapi/tweet_filter/add_rule` creation is temporarily closed (existing legacy rules remain readable, pausable, and deletable). Compat webhooks authenticate outbound callbacks with isolated read-only `whv_` verification tokens. | [Map existing monitors & webhooks](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks) and verify the destination before enabling delivery. |
+| Live events | SSE and WebSocket | Live on `https://stream.xfeedapi.com/v2/stream` (SSE `Last-Event-ID`) and `wss://stream.xfeedapi.com/v2/ws` (WS `last_seq`, 5s first-frame auth, 60s single-use browser tickets) with 15m/200-event bounded replay + `resync_required` → `GET /v2/events` | [SSE & WebSocket Guide](https://xfeedapi.com/docs/x-streaming-api-sse-websocket) · [Monitoring & Webhooks](https://xfeedapi.com/docs/x-realtime-monitoring-webhooks) |
 | Account balance / profile check endpoint | `GET /oapi/my/info` | Use `/v1/account` | Call free `GET /v1/account` (credits, QPS/search RPM limits, tier) or inspect `X-Credits-Remaining` |
 | Long-form article & niche read routes | `/twitter/article`, `/twitter/user/followers_ids`, `/twitter/user/check_follow_relationship`, `/twitter/community/moderators`, `/twitter/community/get_tweets_from_all_community` | Not in current release | Specialized article extractor or **Official X API v2** |
+
+---
+
+## V2 Real-Time Monitoring & Stream Tariffs (Live)
+
+V2 monitors share the same non-expiring PAYG credit wallet (`$1 = 100,000 cr`, `$10+` Starter 5 streams, `$25+` Builder+ 20 streams, default `$2.00` V1 reserve adjustable to `$0`, max 5 destinations/monitor). All push and stream delivery channels cost **$0 per delivery**: signed HTTPS webhooks (Standard Webhooks HMAC), Discord, Slack, Telegram, Feishu, WeCom, SSE (`https://stream.xfeedapi.com/v2/stream`), and WebSocket (`wss://stream.xfeedapi.com/v2/ws`).
+
+| Monitor Tier / Add-on | Cadence | Hourly Credits | 30-Day Cost | Scope & Notes |
+| --- | --- | ---: | ---: | --- |
+| Author Eco (`eco`) | 60s | `200 cr/hr` | `$1.44/30d` | `tweet.created` (opt-in `tweet.edited`), `$0` Solana/EVM/cashtag/link signals |
+| Author Standard (`standard`) | 15s | `400 cr/hr` | `$2.88/30d` | Faster 15s author monitoring + `$0` built-in signals |
+| Profile Watch (`profile_watch`) | 5m | `150 cr/hr` | `$1.08/30d` | 9-field `profile.updated` diff (bio, handle, name, location, URL, avatar, banner, verified, pinned) |
+| Follow Watch (`follow_30m`) | 30m | `300 cr/hr` | `$2.16/30d` | `follow.added` page-1 outgoing follow coverage (bursts between 30m checks may be missed) |
+| Replies Add-on | 5m | `+450 cr/hr` | `+$3.24/30d` | Optional out-of-circle replies on paid author monitors |
+| Engagement Velocity Add-on | — | `+75 cr/hr` | `+$0.54/30d` | Optional velocity enrichment on paid author monitors |
+
+- **Availability note:** New keyword filter rule creation (`keyword_eco` / `POST /oapi/tweet_filter/add_rule`) is temporarily closed while existing legacy rules remain readable, pausable, and deletable. Historical archive access is temporarily unavailable.
+- **Stream resumption:** Connect to `https://stream.xfeedapi.com/v2/stream` with `X-API-Key` and `Last-Event-ID`, or `wss://stream.xfeedapi.com/v2/ws` with 5-second first-frame auth and `last_seq`. Automatic replay covers 15 minutes / 200 matching events; `resync_required` directs clients to `GET https://api.xfeedapi.com/v2/events` for deeper backfill.
+
+```bash
+curl -N "https://stream.xfeedapi.com/v2/stream" \
+  -H "X-API-Key: $XFEEDAPI_API_KEY" \
+  -H "Last-Event-ID: 0"
+```
+
+- **Stream & Monitoring Guides:** [Real-Time Monitoring & Webhooks](https://xfeedapi.com/docs/x-realtime-monitoring-webhooks) · [SSE & WebSocket Streaming](https://xfeedapi.com/docs/x-streaming-api-sse-websocket) · [Profile & Follow Monitoring](https://xfeedapi.com/docs/x-profile-follow-monitoring) · [Migrate twitterapi.io Webhooks](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks)
 
 ---
 
