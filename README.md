@@ -4,7 +4,7 @@ Effective **December 19, 2026**, `https://api.twitterapi.io` permanently discont
 
 For a public X read request, [check your route](https://xfeedapi.com/docs/twitterapi-io-migration), [get a new XFeedAPI key](https://xfeedapi.com/sign-up?redirect=%2Fdashboard) and change the host to `https://api.xfeedapi.com`. Keep the path and query parameters for the 37 supported `GET /twitter/*` routes. Start with a fresh first page and use the cursor returned by XFeedAPI.
 
-[中文迁移指南](https://xfeedapi.com/zh/docs/twitterapi-io-migration) · [Hosted MCP setup](https://xfeedapi.com/docs/hosted-mcp) · [Webhook and stream migration](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks)
+[Español: verifica las fotos de un aviso público](es/verificar-fotos.md) · [中文迁移指南](https://xfeedapi.com/zh/docs/twitterapi-io-migration) · [Hosted MCP setup](https://xfeedapi.com/docs/hosted-mcp) · [Webhook and stream migration](https://xfeedapi.com/docs/migrate-twitterapi-io-webhooks)
 
 > **Disclosure:** This guide is maintained by [XFeedAPI](https://xfeedapi.com). The route table covers 31 primary paths and 6 aliases across 24 public read actions.
 
